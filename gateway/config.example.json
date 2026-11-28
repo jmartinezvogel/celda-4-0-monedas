@@ -13,5 +13,6 @@
   "lote": "A_quarters_reales",
   "supabase_url": "https://TU-PROYECTO.supabase.co",
   "supabase_key": "PEGA_AQUI_LA_LLAVE_PUBLISHABLE",
-  "csv_respaldo": "respaldo_mediciones.csv"
+  "csv_respaldo": "respaldo_mediciones.csv",
+  "esperar_marcador_inicio": true
 }

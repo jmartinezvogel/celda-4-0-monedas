@@ -141,11 +141,13 @@ class Gateway:
             self.trigger = CognexTrigger(cfg["cognex_host"], cfg["cognex_telnet_port"],
                                          cfg["cognex_user"], cfg["cognex_password"], cfg["trigger_command"])
         self.detener = threading.Event()
+        # Con playback, la Cognex manda "INICIO" al evaluar la imagen de calibracion (primera del lote).
+        # Si esperar_marcador_inicio = true, todo lo que llegue antes de ese marcador se ignora.
+        self.esperar_marcador = bool(cfg.get("esperar_marcador_inicio", False)) and cfg["trigger_mode"] == "none"
+        self.lote_abierto = not self.esperar_marcador
 
     # ---------- lado Cognex: recibe "<diametro>,<pasa>" ----------
-    def escuchar_cognex(self):
-        srv = socket.create_server(("0.0.0.0", self.cfg["cognex_result_port"]))
-        srv.settimeout(1)
+    def escuchar_cognex(self, srv):
         log(f"Esperando a la Cognex en el puerto {self.cfg['cognex_result_port']}")
         while not self.detener.is_set():
             try:
@@ -168,16 +170,28 @@ class Gateway:
                 while b"\n" in buf or b"\r" in buf:
                     corte = min(i for i in (buf.find(b"\n"), buf.find(b"\r")) if i >= 0)
                     linea, buf = buf[:corte], buf[corte + 1:]
-                    if linea.strip():
+                    texto = linea.decode(errors="ignore").strip()
+                    if texto.upper().startswith("INICIO"):
+                        if self.lote_abierto:
+                            log("Marcador INICIO ignorado: el lote ya esta abierto")
+                            continue
+                        viejos = self.descartar_pendientes()
+                        self.lote_abierto = True
+                        log(f"Marcador INICIO de la Cognex: empieza el lote (se descartaron {viejos} datos viejos)")
+                        continue
+                    if texto and not self.lote_abierto:
+                        log(f"Ignorado (llego antes del marcador INICIO): {texto}")
+                        continue
+                    if texto:
                         try:
-                            self.resultados.put(parsear_resultado(linea.decode(errors="ignore")))
+                            d, ok = parsear_resultado(texto)
+                            # timestamp = momento en que la Cognex entrego la medicion
+                            self.resultados.put((d, ok, datetime.now(timezone.utc)))
                         except ValueError as e:
                             log(f"AVISO: no entendi a la Cognex: {e}")
 
     # ---------- lado UR: "LISTO,<pieza>" -> "(1)" / "(0)" ----------
-    def escuchar_ur(self):
-        srv = socket.create_server(("0.0.0.0", self.cfg["ur_port"]))
-        srv.settimeout(1)
+    def escuchar_ur(self, srv):
         log(f"Esperando a URSim en el puerto {self.cfg['ur_port']}")
         while not self.detener.is_set():
             try:
@@ -185,8 +199,25 @@ class Gateway:
             except socket.timeout:
                 continue
             log(f"URSim conectado desde {addr[0]}")
+            # Arranca un lote nuevo: lo que la Cognex haya mandado ANTES de que el robot se conectara
+            # (por ejemplo, la ultima imagen que tenia en memoria al reconectarse) no es de este lote.
+            viejos = self.descartar_pendientes()
+            if self.esperar_marcador:
+                self.lote_abierto = False
+                log("Esperando el marcador INICIO de la Cognex (imagen de calibracion) para arrancar el lote")
+            if viejos:
+                log(f"Descartados {viejos} resultados viejos de la Cognex (llegaron antes que el robot)")
             threading.Thread(target=self._atender_ur, args=(con,), daemon=True).start()
         srv.close()
+
+    def descartar_pendientes(self):
+        n = 0
+        while True:
+            try:
+                self.resultados.get_nowait()
+                n += 1
+            except queue.Empty:
+                return n
 
     def _atender_ur(self, con):
         f = con.makefile("rwb")
@@ -202,12 +233,14 @@ class Gateway:
         log("URSim se desconecto")
 
     def ciclo(self, pieza):
-        while not self.resultados.empty():  # descarta resultados viejos
-            self.resultados.get_nowait()
+        if self.trigger:
+            # con disparo por red, cualquier resultado previo es viejo: se descarta
+            self.descartar_pendientes()
+        # sin disparo (playback automatico) los resultados hacen fila en orden: pieza que llega, pieza que se procesa
         try:
             if self.trigger:
                 self.trigger.disparar()
-            diametro, pasa_cognex = self.resultados.get(timeout=self.cfg["result_timeout_s"])
+            diametro, pasa_cognex, ts_medicion = self.resultados.get(timeout=self.cfg["result_timeout_s"])
         except Exception as e:
             log(f"ERROR pieza {pieza}: {e}")
             if self.trigger:
@@ -217,7 +250,7 @@ class Gateway:
         pasa_limites = int(lsl <= diametro <= usl)
         pasa = pasa_cognex if pasa_cognex is not None else pasa_limites
         fila = {
-            "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+            "ts": ts_medicion.isoformat(timespec="milliseconds"),
             "lote": self.cfg["lote"],
             "pieza": pieza,
             "diametro_mm": round(diametro, 4),
@@ -230,9 +263,25 @@ class Gateway:
         log(f"Pieza {pieza}: {diametro:.3f} mm -> {'BUENA' if pasa else 'MALA'} | nube {'OK' if nube else 'PENDIENTE'}")
         return pasa
 
+    def abrir_puertos(self):
+        """Abre los dos puertos ANTES de arrancar los hilos: si un puerto esta ocupado
+        (por ejemplo, otro gateway sigue abierto) el error sale aqui y el gateway no arranca a medias."""
+        puertos = []
+        for clave in ("cognex_result_port", "ur_port"):
+            try:
+                srv = socket.create_server(("0.0.0.0", self.cfg[clave]))
+            except OSError as e:
+                for p in puertos:
+                    p.close()
+                raise SystemExit(f"ERROR: el puerto {self.cfg[clave]} esta ocupado (otro gateway abierto?). {e}")
+            srv.settimeout(1)
+            puertos.append(srv)
+        return puertos
+
     def iniciar(self):
-        hilos = [threading.Thread(target=self.escuchar_cognex, daemon=True),
-                 threading.Thread(target=self.escuchar_ur, daemon=True)]
+        srv_cognex, srv_ur = self.abrir_puertos()
+        hilos = [threading.Thread(target=self.escuchar_cognex, args=(srv_cognex,), daemon=True),
+                 threading.Thread(target=self.escuchar_ur, args=(srv_ur,), daemon=True)]
         for h in hilos:
             h.start()
         return hilos
