@@ -1,0 +1,17 @@
+{
+  "ur_port": 30010,
+  "cognex_result_port": 3000,
+  "cognex_host": "127.0.0.1",
+  "cognex_telnet_port": 23,
+  "cognex_user": "admin",
+  "cognex_password": "",
+  "trigger_mode": "none",
+  "trigger_command": "SE8",
+  "result_timeout_s": 60,
+  "lsl_mm": 23.85,
+  "usl_mm": 24.15,
+  "lote": "A_quarters_reales",
+  "supabase_url": "https://TU-PROYECTO.supabase.co",
+  "supabase_key": "PEGA_AQUI_LA_LLAVE_PUBLISHABLE",
+  "csv_respaldo": "respaldo_mediciones.csv"
+}

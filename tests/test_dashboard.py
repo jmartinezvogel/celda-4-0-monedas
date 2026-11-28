@@ -1,0 +1,43 @@
+"""Prueba el tablero sin nube: datos en CSV, lote real (estable) y lote de deriva."""
+import os, sys, numpy as np, pandas as pd
+from datetime import datetime, timedelta, timezone
+from streamlit.testing.v1 import AppTest
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "dashboard"))
+from spc_ia import capacidad, alertas, anomalias
+
+rng = np.random.default_rng(1); t0 = datetime(2026, 11, 28, 18, tzinfo=timezone.utc); filas = []
+for i in range(30):   # lote A estable
+    v = rng.normal(28.0, 0.03); filas.append(("A_reales", i+1, v, 27.85, 28.15))
+for i in range(40):   # lote B con deriva desde la 25
+    v = rng.normal(28.0 + (0.025*(i-24) if i >= 25 else 0), 0.05); filas.append(("B_simulacion_deriva", i+1, v, 27.7, 28.3))
+df = pd.DataFrame(filas, columns=["lote","pieza","diametro_mm","lsl_mm","usl_mm"])
+df["ts"] = [(t0 + timedelta(seconds=5*k)).isoformat() for k in range(len(df))]
+df["resultado"] = ((df.diametro_mm >= df.lsl_mm) & (df.diametro_mm <= df.usl_mm)).astype(int)
+df.to_csv("/tmp/med.csv", index=False); os.environ["DATA_CSV"] = "/tmp/med.csv"
+
+# 1) Cp/Cpk vs calculo manual
+a = df[df.lote=="A_reales"].diametro_mm.to_numpy(); c = capacidad(a, 27.85, 28.15)
+s = np.abs(np.diff(a)).mean()/1.128; assert abs(c["cp"] - 0.30/(6*s)) < 1e-9
+assert abs(c["ppk"] - min(28.15-a.mean(), a.mean()-27.85)/(3*a.std(ddof=1))) < 1e-9
+print("Cp/Cpk OK", {k: round(v,3) for k,v in c.items()})
+# 2) alertas: estable sin alertas, deriva con alerta temprana antes de salir
+assert alertas(a, 27.85, 28.15) == [], alertas(a, 27.85, 28.15)
+b = df[df.lote=="B_simulacion_deriva"].diametro_mm.to_numpy()
+primera_fuera = next(i for i,v in enumerate(b) if not 27.7 <= v <= 28.3)
+primera_alerta = next(i for i in range(10, len(b)) if alertas(b[:i+1], 27.7, 28.3))
+print(f"Lote B: alerta en pieza {primera_alerta+1}, primera fuera en {primera_fuera+1}")
+assert primera_alerta < primera_fuera
+print("IForest anomalias lote A:", int(anomalias(a).sum()))
+# 3) App completa sin errores, ambos lotes
+at = AppTest.from_file("../dashboard/app.py", default_timeout=60).run()
+assert not at.exception, at.exception
+print("App lote por defecto:", at.sidebar.selectbox[0].value, "| warnings:", len(at.warning), "| metricas:", [m.label for m in at.metric])
+at.sidebar.selectbox[0].select("A_reales").run(); assert not at.exception, at.exception
+print("App lote A | warnings:", [w.value for w in at.warning], "errors:", [e.value for e in at.error])
+at.sidebar.toggle[0].set_value(False).run(); assert not at.exception
+# 4) login
+at2 = AppTest.from_file("../dashboard/app.py", default_timeout=60); at2.secrets["dashboard_password"] = "celda2026"; at2.run()
+assert at2.text_input[0] is not None and len(at2.metric) == 0
+at2.text_input[0].input("mala"); at2.button[0].click().run(); assert len(at2.metric) == 0 and at2.error
+at2.text_input[0].input("celda2026"); at2.button[0].click().run(); assert not at2.exception and len(at2.metric) > 0
+print("Login OK")
