@@ -17,15 +17,19 @@ Cognex (job celda_monedas) --"diametro,1/0"--> Gateway Python (Windows) --"(1)/(
 | `gateway/` | Gateway IIoT (solo libreria estandar de Python), simulador de Cognex para la prueba de estres, configs |
 | `dashboard/` | Tablero Streamlit: historiador, cartas I-MR, Cp/Cpk/Pp/Ppk, alertas de IA |
 | `sql/` | Tabla `mediciones` y politicas de seguridad (RLS) |
-| `ur/` | Programa URScript del robot |
+| `ur/` | Programa URScript del robot (`celda_monedas.script`, version comentada; `celda_monedas_polyscope.script`, version compacta que se cargo en PolyScope) |
+| `cognex/` | Job de In-Sight Vision Suite `celda_monedas.jobx` (copia del job de la tarea + envio TCP al gateway) |
 | `tests/` | Pruebas automaticas (gateway, simulador, tablero) |
 
 ## Como correrlo
 1. Supabase: ejecutar `sql/schema.sql` en el SQL Editor.
-2. Windows: poner URL y llave *publishable* en `gateway/config.json` y correr `gateway/iniciar_gateway.bat`.
-3. Cognex: abrir `celda_monedas.jobx`, playback de `JPEG_monedas`, Play.
-4. URSim: programa con un nodo Script (File) que carga `celda_monedas.script`, Play.
-5. Dashboard: Streamlit Cloud con `dashboard/app.py` y los secrets de `dashboard/.streamlit/secrets.example.toml`.
+2. Windows: copiar `gateway/config.example.json` a `gateway/config.json`, poner la llave *publishable* y correr `gateway/iniciar_gateway.bat`.
+3. Cognex: abrir `celda_monedas.jobx` y en Record/Playback ir al primer cuadro (`grid_calibracion`). Esa imagen manda `INICIO`,
+   que le dice al gateway donde empieza el lote (asi se descartan datos viejos que el emulador reenvia al dar Play).
+4. URSim: programa `celda_monedas_ok.urp` (un nodo Script en modo File que carga `celda_monedas.script`), Play desde el inicio.
+5. Cognex: Play con Delay de 9000 ms. El robot recibe `(1)` o `(0)` por moneda y termina con el resumen Buenas/Malas.
+6. Dashboard: Streamlit Cloud con `dashboard/app.py` y los secrets de `dashboard/.streamlit/secrets.example.toml`.
+7. Prueba de estres de la IA (lote B): `gateway/iniciar_simulacion.bat` (Cognex virtual con deriva) y Play en URSim.
 
 ## Pruebas
 ```
