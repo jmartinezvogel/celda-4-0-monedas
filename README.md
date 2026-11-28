@@ -17,7 +17,7 @@ Cognex (job celda_monedas) --"diametro,1/0"--> Gateway Python (Windows) --"(1)/(
 | `gateway/` | Gateway IIoT (solo libreria estandar de Python) y configuracion de ejemplo |
 | `dashboard/` | Tablero Streamlit: historiador, cartas I-MR, Cp/Cpk/Pp/Ppk, alertas de IA |
 | `sql/` | Tabla `mediciones` y politicas de seguridad (RLS) |
-| `ur/` | Programa URScript del robot (`celda_monedas.script`, version comentada; `celda_monedas_polyscope.script`, version compacta que se cargo en PolyScope) |
+| `ur/` | Programa del robot: `celda_monedas_nativo_arbol.txt` describe el programa nativo de PolyScope `celda_monedas_nativo.urp` (MoveJ, Set, Wait, Loop, If/Else, Popup y Assignment); `celda_monedas.script` es la version original en URScript con la misma logica, de referencia |
 | `cognex/` | Job de In-Sight Vision Suite `celda_monedas.jobx` (copia del job de la tarea + envio TCP al gateway) |
 | `tests/` | Pruebas automaticas (gateway y tablero) |
 
@@ -27,7 +27,7 @@ Cognex (job celda_monedas) --"diametro,1/0"--> Gateway Python (Windows) --"(1)/(
    Para grabar el video sin tocar el lote oficial: `python gateway.py config.json --video` (o doble clic en `gateway/grabar_video.bat`); cada corrida queda en su propio lote `video_MMDD_HHMM`. Para una prueba con otro nombre: `--lote Z_prueba` (los lotes `Z_` se ocultan en el tablero).
 3. Cognex: abrir `celda_monedas.jobx` y en Record/Playback ir al primer cuadro (`grid_calibracion`). Esa imagen manda `INICIO`,
    que le dice al gateway donde empieza el lote (asi se descartan datos viejos que el emulador reenvia al dar Play).
-4. URSim: programa `celda_monedas_ok.urp` (un nodo Script en modo File que carga `celda_monedas.script`), Play desde el inicio.
+4. URSim: programa `celda_monedas_nativo.urp` (arbol nativo de PolyScope, ver `ur/celda_monedas_nativo_arbol.txt`), Play desde el inicio. Si PolyScope pide "Move robot into position", mantener presionado "Move robot to" hasta que llegue a home.
 5. Cognex: Play con Delay de 9000 ms. El robot recibe `(1)` o `(0)` por moneda y termina con el resumen Buenas/Malas.
 6. Dashboard: Streamlit Cloud con `dashboard/app.py` y los secrets de `dashboard/.streamlit/secrets.example.toml`.
 
