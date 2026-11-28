@@ -2,7 +2,7 @@
 create table if not exists public.mediciones (
   id               bigint generated always as identity primary key,
   ts               timestamptz      not null,              -- timestamp que pone el gateway (UTC)
-  lote             text             not null,              -- ej. A_quarters_reales
+  lote             text             not null,              -- ej. quarters_reales
   pieza            integer          not null,
   diametro_mm      double precision not null,
   lsl_mm           double precision not null,
