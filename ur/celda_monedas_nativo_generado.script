@@ -1,0 +1,152 @@
+def celda_monedas_nativo():
+  global _hidden_verificationVariable=0
+  tool_wrench_limit_disable()
+  set_gravity([0.0, 0.0, 9.82])
+  set_safety_mode_transition_hardness(1)
+  set_target_payload(0.000000, [0.000000, 0.000000, 0.000000], [0.000000, 0.000000, 0.000000, 0.000000, 0.000000, 0.000000])
+  motion_version_set(2)
+  set_tcp(p[0.0,0.0,0.15,0.0,0.0,0.0])
+  set_standard_analog_input_domain(0, 1)
+  set_standard_analog_input_domain(1, 1)
+  set_tool_analog_input_domain(0, 1)
+  set_tool_analog_input_domain(1, 1)
+  set_analog_outputdomain(0, 0)
+  set_analog_outputdomain(1, 0)
+  set_input_actions_to_default()
+  set_tool_communication(False, 115200, 0, 1, 1.5, 3.5)
+  set_tool_output_mode(0)
+  set_tool_digital_output_mode(0, 1)
+  set_tool_digital_output_mode(1, 1)
+  set_tool_voltage(0)
+  step_count_036d5bd2_b4c7_46a8_bba3_31fbad918f24 = 0.0
+  thread Step_Counter_Thread_25554b36_ba7a_4372_925a_c760398ca9aa():
+    while (True):
+      step_count_036d5bd2_b4c7_46a8_bba3_31fbad918f24 = step_count_036d5bd2_b4c7_46a8_bba3_31fbad918f24 + 1.0
+      sync()
+    end
+  end
+  run Step_Counter_Thread_25554b36_ba7a_4372_925a_c760398ca9aa()
+  global home_p=p[-.491869385355, -.133256436598, .337917402035, -2.221266953298, -2.221266919010, -.000000000454]
+  global home_q=[0.0, -1.5709708597200962, 1.5709708597200962, -1.5709708597200962, -1.5709708597200962, 0.0]
+  global sobre_banda_p=p[-.566336214416, -.133256436559, .151680360093, 2.221092166656, 2.221092335346, .001162961700]
+  global sobre_banda_q=[0.0, -1.2999212268853768, 1.7500416409747142, -2.020044076258237, -1.5709708597200962, 0.0]
+  global en_banda_p=p[-.585367289963, -.133256436541, .063412881055, 2.221179496539, 2.221179631405, .000969172905]
+  global en_banda_q=[0.0, -1.1499974441390637, 1.799958057581752, -2.220058808536787, -1.5709708597200962, 0.0]
+  global sobre_buenas_p=p[-.081065739056, -.576127009951, .151680360093, -.579245407039, -3.087719281476, -.001397820887]
+  global sobre_buenas_q=[1.1999138607461015, -1.2999212268853768, 1.7500416409747142, -2.020044076258237, -1.5709708597200962, 0.0]
+  global en_buenas_p=p[-.087963324761, -.593864122115, .063412881055, -.579239517098, -3.087687754885, -.001128354954]
+  global en_buenas_q=[1.1999138607461015, -1.1499974441390637, 1.799958057581752, -2.220058808536787, -1.5709708597200962, 0.0]
+  global sobre_rechazo_p=p[-.329457834068, .479532607040, .151680360093, 3.086918587790, .579095442383, .000522062863]
+  global sobre_rechazo_q=[-1.1999138607461015, -1.2999212268853768, 1.7500416409747142, -2.020044076258237, -1.5709708597200962, 0.0]
+  global en_rechazo_p=p[-.336355419739, .497269719218, .063412881055, 3.087087199544, .579127049038, .000471553009]
+  global en_rechazo_q=[-1.1999138607461015, -1.1499974441390637, 1.799958057581752, -2.220058808536787, -1.5709708597200962, 0.0]
+  $ 2 "BeforeStart"
+  $ 3 "gw_ok≔socket_open('10.211.55.3',30010,'gw')"
+  global gw_ok=socket_open("10.211.55.3",30010,"gw")
+  $ 4 "If not gw_ok"
+  if (not gw_ok):
+    $ 5 "Popup: No pude conectar con el gateway 10.211.55.3:30010"
+    popup("No pude conectar con el gateway 10.211.55.3:30010", "Error", False, True, blocking=False)
+    halt
+  end
+  $ 6 "Set DO[1]=Off"
+  set_standard_digital_out(1, False)
+  $ 7 "MoveJ"
+  $ 8 "home" "breakAfter"
+  movej(home_q, a=1.3962634015954636, v=1.0471975511965976)
+  $ 9 "pieza≔1"
+  global pieza=1
+  $ 10 "buenas≔0"
+  global buenas=0
+  $ 11 "malas≔0"
+  global malas=0
+  $ 12 "Robot Program"
+  $ 13 "Loop pieza <= 30"
+  while (pieza <= 30):
+    $ 14 "Set DO[0]=On"
+    set_standard_digital_out(0, True)
+    $ 15 "Wait: 1.0"
+    sleep(1.0)
+    $ 16 "Set DO[0]=Off"
+    set_standard_digital_out(0, False)
+    $ 17 "socket_send_line(str_cat('LISTO,', pieza), 'gw')"
+    socket_send_line(str_cat("LISTO,", pieza), "gw")
+    $ 18 "r≔socket_read_ascii_float(1, 'gw', 60)"
+    global r=socket_read_ascii_float(1, "gw", 60)
+    $ 19 "res≔9"
+    global res=9
+    $ 20 "If r[0] == 1"
+    if (r[0] == 1):
+      $ 21 "res≔r[1]"
+      global res=r[1]
+    end
+    $ 22 "If res == 9"
+    if (res == 9):
+      $ 23 "Popup: Sin resultado de vision. Revisa la Cognex y da Continue para reintentar"
+      popup("Sin resultado de vision. Revisa la Cognex y da Continue para reintentar", "Warning", True, False, blocking=True)
+    else:
+      $ 24 "Else" "noBreak"
+      $ 25 "Tomar moneda de la banda"
+      $ 26 "MoveJ"
+      $ 27 "sobre_banda" "breakAfter"
+      movej(sobre_banda_q, a=1.3962634015954636, v=1.0471975511965976)
+      $ 28 "en_banda" "breakAfter"
+      movej(en_banda_q, a=1.3962634015954636, v=1.0471975511965976)
+      $ 29 "Set DO[1]=On"
+      set_standard_digital_out(1, True)
+      $ 30 "Wait: 0.3"
+      sleep(0.3)
+      $ 31 "MoveJ"
+      $ 32 "sobre_banda" "breakAfter"
+      movej(sobre_banda_q, a=1.3962634015954636, v=1.0471975511965976)
+      $ 33 "If res == 1"
+      if (res == 1):
+        $ 34 "MoveJ"
+        $ 35 "sobre_buenas" "breakAfter"
+        movej(sobre_buenas_q, a=1.3962634015954636, v=1.0471975511965976)
+        $ 36 "en_buenas" "breakAfter"
+        movej(en_buenas_q, a=1.3962634015954636, v=1.0471975511965976)
+        $ 37 "Set DO[1]=Off"
+        set_standard_digital_out(1, False)
+        $ 38 "Wait: 0.2"
+        sleep(0.2)
+        $ 39 "MoveJ"
+        $ 40 "sobre_buenas" "breakAfter"
+        movej(sobre_buenas_q, a=1.3962634015954636, v=1.0471975511965976)
+        $ 41 "buenas≔buenas + 1"
+        global buenas=buenas + 1
+      else:
+        $ 42 "Else" "noBreak"
+        $ 43 "Set DO[2]=On"
+        set_standard_digital_out(2, True)
+        $ 44 "MoveJ"
+        $ 45 "sobre_rechazo" "breakAfter"
+        movej(sobre_rechazo_q, a=1.3962634015954636, v=1.0471975511965976)
+        $ 46 "en_rechazo" "breakAfter"
+        movej(en_rechazo_q, a=1.3962634015954636, v=1.0471975511965976)
+        $ 47 "Set DO[1]=Off"
+        set_standard_digital_out(1, False)
+        $ 48 "Wait: 0.2"
+        sleep(0.2)
+        $ 49 "MoveJ"
+        $ 50 "sobre_rechazo" "breakAfter"
+        movej(sobre_rechazo_q, a=1.3962634015954636, v=1.0471975511965976)
+        $ 51 "Set DO[2]=Off"
+        set_standard_digital_out(2, False)
+        $ 52 "malas≔malas + 1"
+        global malas=malas + 1
+      end
+      $ 53 "pieza≔pieza + 1"
+      global pieza=pieza + 1
+    end
+  end
+  $ 54 "socket_close('gw')"
+  socket_close("gw")
+  $ 55 "MoveJ"
+  $ 56 "home" "breakAfter"
+  movej(home_q, a=1.3962634015954636, v=1.0471975511965976)
+  $ 57 "resumen≔str_cat(str_cat(str_cat('Lote terminado. Buenas: ', buenas), '  Malas: '), malas)"
+  global resumen=str_cat(str_cat(str_cat("Lote terminado. Buenas: ", buenas), "  Malas: "), malas)
+  $ 58 "Popup"
+  popup(str_cat("",resumen), "Message", False, False, blocking=True)
+end
