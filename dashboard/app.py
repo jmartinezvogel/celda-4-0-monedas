@@ -61,6 +61,9 @@ def tablero():
         st.info("Aun no hay mediciones. Arranca el gateway y corre el programa del robot.")
         return
     lotes = list(dict.fromkeys(df_all["lote"]))
+    # los lotes "Z_..." son corridas de prueba descartadas: se ocultan salvo que se pidan
+    if not st.sidebar.checkbox("Mostrar corridas de prueba", value=False):
+        lotes = [l for l in lotes if not str(l).startswith("Z_")] or lotes
     lote = st.sidebar.selectbox("Lote", lotes, index=len(lotes) - 1)
     df = df_all[df_all["lote"] == lote].reset_index(drop=True)
     x = df["diametro_mm"].to_numpy()
