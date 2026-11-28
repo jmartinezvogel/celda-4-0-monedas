@@ -213,6 +213,13 @@ def test_puerto_ocupado_falla_claro():
     gw1.detener.set()
 
 
+def test_lote_video_unico():
+    from datetime import datetime
+    assert G.lote_video(datetime(2026, 11, 28, 11, 5)) == "video_1128_1105"
+    assert G.lote_video(datetime(2026, 12, 3, 9, 45)) == "video_1203_0945"
+    assert G.lote_video().startswith("video_") and not G.lote_video().startswith("Z_")
+
+
 if __name__ == "__main__":
     for nombre, fn in list(globals().items()):
         if nombre.startswith("test_"):
