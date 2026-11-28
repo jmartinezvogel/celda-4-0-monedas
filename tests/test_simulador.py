@@ -5,10 +5,10 @@ from spc_ia import alertas
 T.FakeSupa.filas.clear(); T.FakeSupa.caido = False
 url = T.levantar_supa(); tmp = tempfile.mkdtemp()
 cfg = T.cfg_base(url, os.path.join(tmp, "r.csv"), lote="B_simulacion_deriva", cognex_telnet_port=T.libre())
-gw = T.G.Gateway(cfg); threading.Thread(target=gw.escuchar_cognex, daemon=True).start(); time.sleep(0.3)
+gw = T.G.Gateway(cfg); sc, su = gw.abrir_puertos(); threading.Thread(target=gw.escuchar_cognex, args=(sc,), daemon=True).start(); time.sleep(0.3)
 p = subprocess.Popen([sys.executable, "../gateway/simulador_cognex.py", "--puerto-telnet", str(cfg["cognex_telnet_port"]),
                       "--puerto-gw", str(cfg["cognex_result_port"])], stdout=subprocess.DEVNULL)
-time.sleep(0.8); threading.Thread(target=gw.escuchar_ur, daemon=True).start(); time.sleep(0.3)
+time.sleep(0.8); threading.Thread(target=gw.escuchar_ur, args=(su,), daemon=True).start(); time.sleep(0.3)
 resp = T.ur_cliente(cfg["ur_port"], 40); p.kill()
 x = [f["diametro_mm"] for f in T.FakeSupa.filas]
 assert len(x) == 40 and all(f["lote"] == "B_simulacion_deriva" for f in T.FakeSupa.filas)

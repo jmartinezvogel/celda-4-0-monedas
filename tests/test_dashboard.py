@@ -10,6 +10,7 @@ for i in range(30):   # lote A estable
     v = rng.normal(28.0, 0.03); filas.append(("A_reales", i+1, v, 27.85, 28.15))
 for i in range(40):   # lote B con deriva desde la 25
     v = rng.normal(28.0 + (0.025*(i-24) if i >= 25 else 0), 0.05); filas.append(("B_simulacion_deriva", i+1, v, 27.7, 28.3))
+filas.append(("Z_prueba_descartada", 1, 28.0, 27.85, 28.15))   # corrida de prueba: debe quedar oculta
 df = pd.DataFrame(filas, columns=["lote","pieza","diametro_mm","lsl_mm","usl_mm"])
 df["ts"] = [(t0 + timedelta(seconds=5*k)).isoformat() for k in range(len(df))]
 df["resultado"] = ((df.diametro_mm >= df.lsl_mm) & (df.diametro_mm <= df.usl_mm)).astype(int)
@@ -31,6 +32,8 @@ print("IForest anomalias lote A:", int(anomalias(a).sum()))
 # 3) App completa sin errores, ambos lotes
 at = AppTest.from_file("../dashboard/app.py", default_timeout=60).run()
 assert not at.exception, at.exception
+assert "Z_prueba_descartada" not in at.sidebar.selectbox[0].options
+assert at.sidebar.selectbox[0].value == "B_simulacion_deriva"
 print("App lote por defecto:", at.sidebar.selectbox[0].value, "| warnings:", len(at.warning), "| metricas:", [m.label for m in at.metric])
 at.sidebar.selectbox[0].select("A_reales").run(); assert not at.exception, at.exception
 print("App lote A | warnings:", [w.value for w in at.warning], "errors:", [e.value for e in at.error])

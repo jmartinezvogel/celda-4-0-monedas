@@ -52,7 +52,7 @@ def libre():
 def cfg_base(url, csvp, **extra):
     c = json.load(open(os.path.join(os.path.dirname(__file__), "..", "gateway", "config.example.json")))
     c.update(ur_port=libre(), cognex_result_port=libre(), cognex_telnet_port=libre(),
-             supabase_url=url, supabase_key="llave_prueba", csv_respaldo=csvp, result_timeout_s=3, trigger_mode="native")
+             supabase_url=url, supabase_key="llave_prueba", csv_respaldo=csvp, result_timeout_s=3, trigger_mode="native", esperar_marcador_inicio=False)
     c.update(extra); return c
 
 
@@ -81,9 +81,9 @@ def test_30_ciclos_native():
     url, tmp = levantar_supa(), tempfile.mkdtemp()
     vals = [24.0 + 0.01 * ((i * 7) % 11 - 5) for i in range(28)] + [23.70, 24.30]
     cfg = cfg_base(url, os.path.join(tmp, "r.csv"))
-    gw = G.Gateway(cfg); threading.Thread(target=gw.escuchar_cognex, daemon=True).start(); time.sleep(0.3)
+    gw = G.Gateway(cfg); gw._srv_c, gw._srv_u = gw.abrir_puertos(); threading.Thread(target=gw.escuchar_cognex, args=(gw._srv_c,), daemon=True).start(); time.sleep(0.3)
     cognex_native(cfg["cognex_telnet_port"], vals, cfg["cognex_result_port"])
-    threading.Thread(target=gw.escuchar_ur, daemon=True).start(); time.sleep(0.3)
+    threading.Thread(target=gw.escuchar_ur, args=(gw._srv_u,), daemon=True).start(); time.sleep(0.3)
     resp = ur_cliente(cfg["ur_port"], 30)
     assert resp[:28] == ["(1)"] * 28 and resp[28:] == ["(0)", "(0)"], resp
     assert len(FakeSupa.filas) == 30 and FakeSupa.filas[-1]["pieza"] == 30
@@ -129,18 +129,59 @@ def test_modo_playback_sin_trigger():
 
 
 def test_playback_fila_en_orden():
-    """La Cognex manda 3 resultados ANTES de que el robot pregunte: se procesan en orden, sin perder ninguno."""
+    """Con el robot ya conectado, la Cognex manda 3 resultados ANTES de que el robot pregunte:
+    se procesan en orden, sin perder ninguno."""
+    FakeSupa.filas.clear(); FakeSupa.caido = False
+    url, tmp = levantar_supa(), tempfile.mkdtemp()
+    cfg = cfg_base(url, os.path.join(tmp, "r.csv"), trigger_mode="none")
+    gw = arrancar(cfg)
+    ur = socket.create_connection(("127.0.0.1", cfg["ur_port"])); f = ur.makefile("rwb"); time.sleep(0.3)
+    s = socket.create_connection(("127.0.0.1", cfg["cognex_result_port"]))
+    for v in (24.01, 23.70, 24.05):
+        s.sendall(f"{v},{int(23.85 <= v <= 24.15)}\r\n".encode())
+    time.sleep(0.5)
+    out = []
+    for k in (1, 2, 3):
+        f.write(f"LISTO,{k}\n".encode()); f.flush(); out.append(f.readline().decode().strip())
+    assert out == ["(1)", "(0)", "(1)"]
+    assert [x["diametro_mm"] for x in FakeSupa.filas] == [24.01, 23.70, 24.05]
+    ts = [x["ts"] for x in FakeSupa.filas]; assert ts == sorted(ts)
+    gw.detener.set()
+
+
+def test_resultado_viejo_antes_del_robot_se_descarta():
+    """Caso real del emulador: al reconectarse, la Cognex reenvia la ultima imagen que tenia en memoria.
+    Ese dato llega ANTES de que el robot se conecte y no debe tomarse como la pieza 1."""
     FakeSupa.filas.clear(); FakeSupa.caido = False
     url, tmp = levantar_supa(), tempfile.mkdtemp()
     cfg = cfg_base(url, os.path.join(tmp, "r.csv"), trigger_mode="none")
     gw = arrancar(cfg)
     s = socket.create_connection(("127.0.0.1", cfg["cognex_result_port"]))
-    for v in (24.01, 23.70, 24.05):
-        s.sendall(f"{v},{int(23.85 <= v <= 24.15)}\r\n".encode())
-    time.sleep(0.5)
-    assert ur_cliente(cfg["ur_port"], 3) == ["(1)", "(0)", "(1)"]
-    assert [f["diametro_mm"] for f in FakeSupa.filas] == [24.01, 23.70, 24.05]
-    ts = [f["ts"] for f in FakeSupa.filas]; assert ts == sorted(ts)
+    s.sendall(b"23.9551,1\r\n"); time.sleep(0.4)          # dato viejo
+    def cognex_lote():
+        time.sleep(0.8)
+        for v in (24.0652, 24.0324, 23.695):
+            s.sendall(f"{v},{int(23.85 <= v <= 24.15)}\r\n".encode()); time.sleep(0.3)
+    threading.Thread(target=cognex_lote, daemon=True).start()
+    assert ur_cliente(cfg["ur_port"], 3) == ["(1)", "(1)", "(0)"]
+    assert [x["diametro_mm"] for x in FakeSupa.filas] == [24.0652, 24.0324, 23.695]
+    gw.detener.set()
+
+
+def test_marcador_inicio_filtra_datos_viejos():
+    """Caso real del playback: al dar Play el emulador reenvia 2 datos viejos, luego la imagen de calibracion
+    manda INICIO y despues vienen las monedas en orden. El robot ya esta esperando la pieza 1."""
+    FakeSupa.filas.clear(); FakeSupa.caido = False
+    url, tmp = levantar_supa(), tempfile.mkdtemp()
+    cfg = cfg_base(url, os.path.join(tmp, "r.csv"), trigger_mode="none", esperar_marcador_inicio=True)
+    gw = arrancar(cfg)
+    def cognex_play():
+        time.sleep(0.6); s = socket.create_connection(("127.0.0.1", cfg["cognex_result_port"]))
+        for linea in ("23.916,1", "23.990,1", "INICIO", "24.0652,1", "24.0324,1", "23.695,0"):
+            s.sendall(f"{linea}\r\n".encode()); time.sleep(0.2)
+    threading.Thread(target=cognex_play, daemon=True).start()
+    assert ur_cliente(cfg["ur_port"], 3) == ["(1)", "(1)", "(0)"]
+    assert [x["diametro_mm"] for x in FakeSupa.filas] == [24.0652, 24.0324, 23.695]
     gw.detener.set()
 
 
@@ -154,11 +195,22 @@ def test_trigger_rechazado_responde_9():
     FakeSupa.filas.clear()
     url, tmp = levantar_supa(), tempfile.mkdtemp()
     cfg = cfg_base(url, os.path.join(tmp, "r.csv"))
-    gw = G.Gateway(cfg); threading.Thread(target=gw.escuchar_cognex, daemon=True).start(); time.sleep(0.3)
+    gw = G.Gateway(cfg); gw._srv_c, gw._srv_u = gw.abrir_puertos(); threading.Thread(target=gw.escuchar_cognex, args=(gw._srv_c,), daemon=True).start(); time.sleep(0.3)
     cognex_native(cfg["cognex_telnet_port"], [24.0], cfg["cognex_result_port"], respuesta_trigger="0")
-    threading.Thread(target=gw.escuchar_ur, daemon=True).start(); time.sleep(0.3)
+    threading.Thread(target=gw.escuchar_ur, args=(gw._srv_u,), daemon=True).start(); time.sleep(0.3)
     assert ur_cliente(cfg["ur_port"], 1) == ["(9)"]
     gw.detener.set()
+
+
+def test_puerto_ocupado_falla_claro():
+    url, tmp = levantar_supa(), tempfile.mkdtemp()
+    cfg = cfg_base(url, os.path.join(tmp, "r.csv"), trigger_mode="none")
+    gw1 = arrancar(cfg)
+    try:
+        G.Gateway(cfg).iniciar(); assert False, "debio fallar"
+    except SystemExit as e:
+        assert "ocupado" in str(e)
+    gw1.detener.set()
 
 
 if __name__ == "__main__":
