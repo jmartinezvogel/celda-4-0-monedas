@@ -14,12 +14,12 @@ Cognex (job celda_monedas) --"diametro,1/0"--> Gateway Python (Windows) --"(1)/(
 ## Carpetas
 | Carpeta | Que hay |
 |---|---|
-| `gateway/` | Gateway IIoT (solo libreria estandar de Python), simulador de Cognex para la prueba de estres, configs |
+| `gateway/` | Gateway IIoT (solo libreria estandar de Python) y configuracion de ejemplo |
 | `dashboard/` | Tablero Streamlit: historiador, cartas I-MR, Cp/Cpk/Pp/Ppk, alertas de IA |
 | `sql/` | Tabla `mediciones` y politicas de seguridad (RLS) |
 | `ur/` | Programa URScript del robot (`celda_monedas.script`, version comentada; `celda_monedas_polyscope.script`, version compacta que se cargo en PolyScope) |
 | `cognex/` | Job de In-Sight Vision Suite `celda_monedas.jobx` (copia del job de la tarea + envio TCP al gateway) |
-| `tests/` | Pruebas automaticas (gateway, simulador, tablero) |
+| `tests/` | Pruebas automaticas (gateway y tablero) |
 
 ## Como correrlo
 1. Supabase: ejecutar `sql/schema.sql` en el SQL Editor.
@@ -29,11 +29,9 @@ Cognex (job celda_monedas) --"diametro,1/0"--> Gateway Python (Windows) --"(1)/(
 4. URSim: programa `celda_monedas_ok.urp` (un nodo Script en modo File que carga `celda_monedas.script`), Play desde el inicio.
 5. Cognex: Play con Delay de 9000 ms. El robot recibe `(1)` o `(0)` por moneda y termina con el resumen Buenas/Malas.
 6. Dashboard: Streamlit Cloud con `dashboard/app.py` y los secrets de `dashboard/.streamlit/secrets.example.toml`.
-7. Prueba de estres de la IA (lote B): `gateway/iniciar_simulacion.bat` (Cognex virtual con deriva) y Play en URSim.
 
 ## Pruebas
 ```
 python tests/test_gateway.py
-python tests/test_simulador.py
 python tests/test_dashboard.py
 ```
