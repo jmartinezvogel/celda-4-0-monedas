@@ -288,9 +288,17 @@ class Gateway:
 
 
 if __name__ == "__main__":
-    gw = Gateway(cargar_config(sys.argv[1] if len(sys.argv) > 1 else None))
+    import argparse
+    ap = argparse.ArgumentParser(description="Gateway IIoT de la celda 4.0")
+    ap.add_argument("config", nargs="?", default=None, help="archivo de configuracion (por defecto config.json)")
+    ap.add_argument("--lote", help="nombre del lote para esta corrida, por ejemplo A_video (si no se da, se usa el del config)")
+    args = ap.parse_args()
+    cfg = cargar_config(args.config)
+    if args.lote:
+        cfg["lote"] = args.lote
+    gw = Gateway(cfg)
     gw.iniciar()
-    log("Gateway listo. Ctrl+C para salir.")
+    log(f"Gateway listo, lote \"{cfg['lote']}\". Ctrl+C para salir.")
     try:
         while True:
             time.sleep(1)
