@@ -1,0 +1,78 @@
+Programa nativo de PolyScope: celda_monedas_nativo.urp (URSim e-Series 5.25.2, UR5e)
+Arbol del programa tal como aparece en PolyScope. Todos los MoveJ usan "Use joint angles"
+y velocidad compartida de 60 deg/s y aceleracion de 80 deg/s^2.
+Salidas: DO0 = banda, DO1 = gripper (On = cerrado), DO2 = luz de rechazo.
+Opciones del programa: "Add Before Start Sequence" activado, "Program Loops Forever" desactivado.
+
+BeforeStart
+  gw_ok := socket_open("10.211.55.3", 30010, "gw")          (Assignment)
+  If not gw_ok
+    Popup (Error, detiene el programa): "No pude conectar con el gateway 10.211.55.3:30010"
+  Set DO[1] = Off
+  MoveJ
+    home
+  pieza := 1
+  buenas := 0
+  malas := 0
+
+Robot Program
+  Loop pieza <= 30
+    Set DO[0] = On
+    Wait 1.0
+    Set DO[0] = Off
+    socket_send_line(str_cat("LISTO,", pieza), "gw")       (Script, una linea)
+    r := socket_read_ascii_float(1, "gw", 60)               (Assignment)
+    res := 9
+    If r[0] == 1
+      res := r[1]
+    If res == 9
+      Popup (Warning): "Sin resultado de vision. Revisa la Cognex y da Continue para reintentar"
+    Else
+      Folder "Tomar moneda de la banda"
+        MoveJ
+          sobre_banda
+          en_banda
+        Set DO[1] = On
+        Wait 0.3
+        MoveJ
+          sobre_banda                (enlazado)
+      If res == 1
+        MoveJ
+          sobre_buenas
+          en_buenas
+        Set DO[1] = Off
+        Wait 0.2
+        MoveJ
+          sobre_buenas               (enlazado)
+        buenas := buenas + 1
+      Else
+        Set DO[2] = On
+        MoveJ
+          sobre_rechazo
+          en_rechazo
+        Set DO[1] = Off
+        Wait 0.2
+        MoveJ
+          sobre_rechazo              (enlazado)
+        Set DO[2] = Off
+        malas := malas + 1
+      pieza := pieza + 1
+  socket_close("gw")                                        (Script, una linea)
+  MoveJ
+    home                             (enlazado)
+  resumen := str_cat(str_cat(str_cat("Lote terminado. Buenas: ", buenas), "  Malas: "), malas)
+  Popup (Message, variable resumen)
+
+Waypoints (angulos articulares en grados: base, hombro, codo, muneca 1, muneca 2, muneca 3)
+  home           0.00, -90.01,  90.01,  -90.01, -90.01, 0.00
+  sobre_banda    0.00, -74.48, 100.27, -115.74, -90.01, 0.00
+  en_banda       0.00, -65.89, 103.13, -127.20, -90.01, 0.00
+  sobre_buenas  68.75, -74.48, 100.27, -115.74, -90.01, 0.00
+  en_buenas     68.75, -65.89, 103.13, -127.20, -90.01, 0.00
+  sobre_rechazo -68.75, -74.48, 100.27, -115.74, -90.01, 0.00
+  en_rechazo   -68.75, -65.89, 103.13, -127.20, -90.01, 0.00
+(son los mismos valores del script original en radianes: 1.2 rad = 68.75 deg, -1.571 rad = -90.01 deg, etc.)
+
+Validacion (28 nov 2026): corrida completa de 30 monedas en el lote de prueba Z_prueba_nativo,
+30 filas en Supabase, 25 buenas y 5 malas (piezas 3, 18, 24, 27 y 29), media 23.980 mm,
+coincide_limites verdadero en las 30 filas y popup final "Lote terminado. Buenas: 25  Malas: 5".
