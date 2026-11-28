@@ -24,7 +24,7 @@ Cognex (job celda_monedas) --"diametro,1/0"--> Gateway Python (Windows) --"(1)/(
 ## Como correrlo
 1. Supabase: ejecutar `sql/schema.sql` en el SQL Editor.
 2. Windows: copiar `gateway/config.example.json` a `gateway/config.json`, poner la llave *publishable* y correr `gateway/iniciar_gateway.bat`.
-   Para una corrida de prueba o del video sin tocar el lote oficial: `python gateway.py config.json --lote A_video` (o `gateway/video_lote_A.bat`).
+   Para grabar el video sin tocar el lote oficial: `python gateway.py config.json --video` (o doble clic en `gateway/grabar_video.bat`); cada corrida queda en su propio lote `video_MMDD_HHMM`. Para una prueba con otro nombre: `--lote Z_prueba` (los lotes `Z_` se ocultan en el tablero).
 3. Cognex: abrir `celda_monedas.jobx` y en Record/Playback ir al primer cuadro (`grid_calibracion`). Esa imagen manda `INICIO`,
    que le dice al gateway donde empieza el lote (asi se descartan datos viejos que el emulador reenvia al dar Play).
 4. URSim: programa `celda_monedas_ok.urp` (un nodo Script en modo File que carga `celda_monedas.script`), Play desde el inicio.
