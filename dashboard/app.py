@@ -1,9 +1,7 @@
 """Tablero de la celda 4.0: historiador, SPC (Cp/Cpk) e IA de alertas tempranas."""
 import hmac
 import io
-import json
 import os
-import urllib.request
 
 import numpy as np
 import pandas as pd
@@ -11,6 +9,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from spc_ia import alertas, anomalias, capacidad, ewma, limites_imr, pronostico
+from supabase_io import leer_supabase
 
 st.set_page_config(page_title="Celda 4.0 | Inspeccion de monedas", layout="wide")
 
@@ -44,10 +43,8 @@ def leer_datos():
     if csv_demo:  # modo prueba local
         df = pd.read_csv(csv_demo)
     else:
-        url = st.secrets["supabase_url"].rstrip("/") + "/rest/v1/mediciones?select=*&order=ts.asc"
-        req = urllib.request.Request(url, headers={"apikey": st.secrets["supabase_secret_key"]})
-        with urllib.request.urlopen(req, timeout=10) as r:
-            df = pd.DataFrame(json.loads(r.read()))
+        # en paginas: Supabase regresa como maximo 1,000 filas por consulta
+        df = pd.DataFrame(leer_supabase(st.secrets["supabase_url"], st.secrets["supabase_secret_key"]))
     if df.empty:
         return df
     # format ISO8601: Supabase quita los ceros de los microsegundos (y si caen en segundo exacto no manda fraccion)
