@@ -29,6 +29,13 @@ def cargar_config(ruta=None):
         return json.load(f)
 
 
+def lote_video(ahora=None):
+    """Nombre unico para cada corrida del video, por ejemplo video_1128_1145 (mes, dia, hora, minuto).
+    Asi repetir un take nunca mezcla piezas de dos corridas en el mismo lote."""
+    ahora = ahora or datetime.now()
+    return "video_" + ahora.strftime("%m%d_%H%M")
+
+
 def log(msg):
     print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
 
@@ -291,11 +298,15 @@ if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser(description="Gateway IIoT de la celda 4.0")
     ap.add_argument("config", nargs="?", default=None, help="archivo de configuracion (por defecto config.json)")
-    ap.add_argument("--lote", help="nombre del lote para esta corrida, por ejemplo A_video (si no se da, se usa el del config)")
+    grupo = ap.add_mutually_exclusive_group()
+    grupo.add_argument("--lote", help="nombre del lote para esta corrida, por ejemplo Z_prueba (si no se da, se usa el del config)")
+    grupo.add_argument("--video", action="store_true", help="corrida del video: el lote se llama video_MMDD_HHMM con la fecha y hora de hoy")
     args = ap.parse_args()
     cfg = cargar_config(args.config)
     if args.lote:
         cfg["lote"] = args.lote
+    elif args.video:
+        cfg["lote"] = lote_video()
     gw = Gateway(cfg)
     gw.iniciar()
     log(f"Gateway listo, lote \"{cfg['lote']}\". Ctrl+C para salir.")

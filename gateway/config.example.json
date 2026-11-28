@@ -10,7 +10,7 @@
   "result_timeout_s": 60,
   "lsl_mm": 23.85,
   "usl_mm": 24.15,
-  "lote": "A_quarters_reales",
+  "lote": "quarters_reales",
   "supabase_url": "https://TU-PROYECTO.supabase.co",
   "supabase_key": "PEGA_AQUI_LA_LLAVE_PUBLISHABLE",
   "csv_respaldo": "respaldo_mediciones.csv",
