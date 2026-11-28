@@ -50,7 +50,8 @@ def leer_datos():
             df = pd.DataFrame(json.loads(r.read()))
     if df.empty:
         return df
-    df["ts"] = pd.to_datetime(df["ts"], utc=True).dt.tz_convert("America/Monterrey")
+    # format ISO8601: Supabase quita los ceros de los microsegundos (y si caen en segundo exacto no manda fraccion)
+    df["ts"] = pd.to_datetime(df["ts"], utc=True, format="ISO8601").dt.tz_convert("America/Monterrey")
     return df.sort_values("ts").reset_index(drop=True)
 
 
