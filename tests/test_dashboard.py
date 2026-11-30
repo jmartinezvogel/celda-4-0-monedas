@@ -1,4 +1,4 @@
-"""Prueba el tablero sin nube: datos en CSV con un lote estable y un lote de prueba con tendencia (para validar las alertas de IA)."""
+# Prueba el tablero sin nube: un lote estable y uno con tendencia para ver si salen las alertas
 import os, sys, numpy as np, pandas as pd
 from datetime import datetime, timedelta, timezone
 from streamlit.testing.v1 import AppTest

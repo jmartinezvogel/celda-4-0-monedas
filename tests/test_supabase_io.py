@@ -1,7 +1,4 @@
-"""Prueba la lectura paginada de Supabase y el tablero completo contra un servidor falso tipo PostgREST.
-
-El servidor falso se comporta como Supabase: regresa como maximo MAX_ROWS filas por consulta,
-respeta limit/offset y order=id.asc, y exige el encabezado apikey."""
+# Lectura paginada contra un Supabase falso que regresa maximo 1000 filas por consulta
 import json, os, sys, threading
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer

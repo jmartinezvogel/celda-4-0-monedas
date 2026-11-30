@@ -1,4 +1,4 @@
-"""Pruebas del gateway con simuladores de Cognex, URSim y Supabase (sin hardware)."""
+# Pruebas del gateway con Cognex, robot y Supabase falsos (no necesita hardware)
 import json, os, socket, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -8,7 +8,7 @@ import gateway as G
 G.log = lambda m: None  # silencio en pruebas
 
 
-# ---------- Supabase simulada ----------
+# Supabase falsa
 class FakeSupa(BaseHTTPRequestHandler):
     filas, caido, headers_vistos = [], False, []
     def do_POST(self):
@@ -26,7 +26,7 @@ def levantar_supa():
     return f"http://127.0.0.1:{srv.server_port}"
 
 
-# ---------- Cognex simulada: Native Mode + push TCPDevice ----------
+# Cognex falsa (native mode + envio por TCP)
 def cognex_native(port, valores, puerto_gw, limites=(23.85, 24.15), respuesta_trigger="1"):
     it = iter(valores)
     srv = socket.create_server(("127.0.0.1", port))
@@ -114,7 +114,7 @@ def test_timeout_cognex_responde_9():
 
 
 def test_modo_playback_sin_trigger():
-    """Si el emulador no acepta el trigger por red, la Cognex corre sola y el gateway toma el siguiente resultado."""
+    # sin trigger por red la Cognex corre sola y el gateway toma el siguiente resultado
     FakeSupa.filas.clear(); FakeSupa.caido = False
     url, tmp = levantar_supa(), tempfile.mkdtemp()
     cfg = cfg_base(url, os.path.join(tmp, "r.csv"), trigger_mode="none")
@@ -129,8 +129,7 @@ def test_modo_playback_sin_trigger():
 
 
 def test_playback_fila_en_orden():
-    """Con el robot ya conectado, la Cognex manda 3 resultados ANTES de que el robot pregunte:
-    se procesan en orden, sin perder ninguno."""
+    # llegan 3 resultados antes de que el robot pregunte: tienen que salir en orden
     FakeSupa.filas.clear(); FakeSupa.caido = False
     url, tmp = levantar_supa(), tempfile.mkdtemp()
     cfg = cfg_base(url, os.path.join(tmp, "r.csv"), trigger_mode="none")
@@ -150,8 +149,7 @@ def test_playback_fila_en_orden():
 
 
 def test_resultado_viejo_antes_del_robot_se_descarta():
-    """Caso real del emulador: al reconectarse, la Cognex reenvia la ultima imagen que tenia en memoria.
-    Ese dato llega ANTES de que el robot se conecte y no debe tomarse como la pieza 1."""
+    # nos paso: al reconectarse el emulador reenvia la ultima imagen y no debe contar como pieza 1
     FakeSupa.filas.clear(); FakeSupa.caido = False
     url, tmp = levantar_supa(), tempfile.mkdtemp()
     cfg = cfg_base(url, os.path.join(tmp, "r.csv"), trigger_mode="none")
@@ -169,8 +167,7 @@ def test_resultado_viejo_antes_del_robot_se_descarta():
 
 
 def test_marcador_inicio_filtra_datos_viejos():
-    """Caso real del playback: al dar Play el emulador reenvia 2 datos viejos, luego la imagen de calibracion
-    manda INICIO y despues vienen las monedas en orden. El robot ya esta esperando la pieza 1."""
+    # al dar Play llegan 2 datos viejos, luego INICIO y luego las monedas
     FakeSupa.filas.clear(); FakeSupa.caido = False
     url, tmp = levantar_supa(), tempfile.mkdtemp()
     cfg = cfg_base(url, os.path.join(tmp, "r.csv"), trigger_mode="none", esperar_marcador_inicio=True)
@@ -186,7 +183,7 @@ def test_marcador_inicio_filtra_datos_viejos():
 
 
 def test_cognex_formato_real():
-    """Formato que manda el job: Concatenate(G12, ",", A20) -> '24.0652,1' o '23.695,0.000'."""
+    # asi lo manda el job: '24.0652,1' o '23.695,0.000'
     assert G.parsear_resultado("24.0652,1") == (24.0652, 1)
     assert G.parsear_resultado("23.695,0.000") == (23.695, 0)
 
