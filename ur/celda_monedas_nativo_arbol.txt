@@ -71,8 +71,6 @@ Waypoints (angulos articulares en grados: base, hombro, codo, muneca 1, muneca 2
   en_buenas     68.75, -65.89, 103.13, -127.20, -90.01, 0.00
   sobre_rechazo -68.75, -74.48, 100.27, -115.74, -90.01, 0.00
   en_rechazo   -68.75, -65.89, 103.13, -127.20, -90.01, 0.00
-(son los mismos valores del script original en radianes: 1.2 rad = 68.75 deg, -1.571 rad = -90.01 deg, etc.)
 
-Validacion (28 nov 2026): corrida completa de 30 monedas en el lote de prueba Z_prueba_nativo,
-30 filas en Supabase, 25 buenas y 5 malas (piezas 3, 18, 24, 27 y 29), media 23.980 mm,
-coincide_limites verdadero en las 30 filas y popup final "Lote terminado. Buenas: 25  Malas: 5".
+Resultado con las 30 monedas: 30 filas en Supabase, 25 buenas y 5 malas (piezas 3, 18, 24, 27 y 29),
+media 23.980 mm y popup final "Lote terminado. Buenas: 25  Malas: 5".
