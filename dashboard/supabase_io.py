@@ -1,15 +1,10 @@
-"""Lectura de la tabla de mediciones desde la API REST de Supabase (solo libreria estandar)."""
+# Lectura de la tabla de Supabase
 import json
 import urllib.request
 
 
 def leer_supabase(url_base, key, tabla="mediciones", pagina=1000, timeout=10):
-    """Trae TODAS las filas de la tabla, en paginas.
-
-    Supabase (PostgREST) regresa como maximo 1,000 filas por consulta (ajuste "Max rows" del proyecto),
-    asi que se piden en bloques con limit/offset, ordenados por id (unico y estable), hasta que llegue
-    una pagina vacia. Se avanza segun las filas que de verdad llegaron, por si el servidor tiene un
-    maximo menor que la pagina pedida."""
+    # Supabase regresa maximo 1000 filas por consulta, asi que se pide por paginas hasta que llega una vacia
     base = f"{url_base.rstrip('/')}/rest/v1/{tabla}?select=*&order=id.asc"
     filas, offset = [], 0
     while True:

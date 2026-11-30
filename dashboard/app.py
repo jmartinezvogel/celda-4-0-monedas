@@ -1,4 +1,4 @@
-"""Tablero de la celda 4.0: historiador, SPC (Cp/Cpk) e IA de alertas tempranas."""
+# Tablero de la celda 4.0 (Streamlit)
 import hmac
 import io
 import os
@@ -14,11 +14,11 @@ from supabase_io import leer_supabase
 st.set_page_config(page_title="Celda 4.0 | Inspeccion de monedas", layout="wide")
 
 
-# ---------------- Ciberseguridad: login del tablero ----------------
+# --- login ---
 def secreto(nombre, defecto=None):
     try:
         return st.secrets.get(nombre, defecto)
-    except Exception:  # no hay secrets.toml (modo prueba local)
+    except Exception:  # corriendo local sin secrets.toml
         return defecto
 
 
@@ -36,18 +36,17 @@ def autenticado():
     return False
 
 
-# ---------------- Datos ----------------
+# --- datos ---
 @st.cache_data(ttl=2)
 def leer_datos():
     csv_demo = os.environ.get("DATA_CSV")
-    if csv_demo:  # modo prueba local
+    if csv_demo:  # para las pruebas
         df = pd.read_csv(csv_demo)
     else:
-        # en paginas: Supabase regresa como maximo 1,000 filas por consulta
         df = pd.DataFrame(leer_supabase(st.secrets["supabase_url"], st.secrets["supabase_secret_key"]))
     if df.empty:
         return df
-    # format ISO8601: Supabase quita los ceros de los microsegundos (y si caen en segundo exacto no manda fraccion)
+    # ISO8601 porque Supabase a veces manda la hora sin fraccion de segundo
     df["ts"] = pd.to_datetime(df["ts"], utc=True, format="ISO8601").dt.tz_convert("America/Monterrey")
     return df.sort_values("ts").reset_index(drop=True)
 
@@ -59,7 +58,7 @@ def tablero():
         st.info("Aun no hay mediciones. Arranca el gateway y corre el programa del robot.")
         return
     lotes = list(dict.fromkeys(df_all["lote"]))
-    # los lotes "Z_..." son corridas de prueba descartadas: se ocultan salvo que se pidan
+    # los lotes Z_ son pruebas, se esconden
     if not st.sidebar.checkbox("Mostrar corridas de prueba", value=False):
         lotes = [l for l in lotes if not str(l).startswith("Z_")] or lotes
     lote = st.sidebar.selectbox("Lote", lotes, index=len(lotes) - 1)
@@ -69,7 +68,7 @@ def tablero():
     st.sidebar.caption(f"Tolerancia: {lsl:.2f} a {usl:.2f} mm")
     st.sidebar.caption(f"Ultima lectura: {df['ts'].iloc[-1]:%d/%m %H:%M:%S}")
 
-    # ---- Alertas (IA + reglas) ----
+    # alertas
     for nivel, msg in alertas(x, lsl, usl):
         (st.error if nivel == "error" else st.warning)("🚨 " + msg)
     anom = anomalias(x)
@@ -77,7 +76,7 @@ def tablero():
         st.warning(f"🤖 Detector de anomalias marco {int(anom.sum())} pieza(s) como anomalas: "
                    + ", ".join(str(p) for p in df.loc[anom, "pieza"]))
 
-    # ---- KPIs ----
+    # indicadores
     cap = capacidad(x, lsl, usl)
     c = st.columns(7)
     c[0].metric("Piezas", len(x))
@@ -90,7 +89,7 @@ def tablero():
                        delta="OK" if v >= 1.33 else ("Marginal" if v >= 1 else "No capaz"),
                        delta_color="normal" if v >= 1.33 else ("off" if v >= 1 else "inverse"))
 
-    # ---- Historiador / carta I ----
+    # graficas
     tab1, tab2, tab3, tab4 = st.tabs(["📈 Historiador (carta I)", "📉 Rango movil", "📊 Histograma", "🧾 Registros"])
     with tab1:
         fig = go.Figure()

@@ -1,12 +1,11 @@
-"""SPC (Cp, Cpk, Pp, Ppk, carta I-MR) y modulo de IA (tendencia, EWMA, deteccion robusta de anomalias)."""
+# Calculos de SPC (Cp, Cpk, Pp, Ppk, carta I-MR) y alertas de IA
 import numpy as np
 
-D2 = 1.128  # constante d2 para rangos moviles de 2 puntos
+D2 = 1.128  # d2 para rango movil de 2
 
 
 def capacidad(x, lsl, usl):
-    """Cp/Cpk usan sigma DENTRO (rango movil): capacidad potencial.
-    Pp/Ppk usan sigma GLOBAL (desv. estandar): desempeno real, si hay deriva baja."""
+    # Cp/Cpk con sigma de corto plazo (rango movil), Pp/Ppk con la desviacion estandar global
     x = np.asarray(x, dtype=float)
     if len(x) < 2:
         return None
@@ -23,17 +22,16 @@ def capacidad(x, lsl, usl):
 
 
 def limites_imr(x):
-    """Limites de control de la carta de individuales: media +/- 3 sigma_dentro."""
     x = np.asarray(x, dtype=float)
     mu, s = x.mean(), np.abs(np.diff(x)).mean() / D2
     return mu - 3 * s, mu, mu + 3 * s
 
 
 def ewma(x, base=15, lam=0.2, L=4.0):
-    """Devuelve (serie_ewma, lim_inf, lim_sup, alarma[]) usando las primeras `base` piezas como referencia."""
+    # la referencia son las primeras 15 piezas
     x = np.asarray(x, dtype=float)
     base = max(2, min(base, len(x)))
-    ref = x[:base]  # referencia fija: las primeras 15 piezas
+    ref = x[:base]
     mu, s = ref.mean(), max(np.abs(np.diff(ref)).mean() / D2, 1e-9)
     z, zs, li, ls, al = mu, [], [], [], []
     for i, v in enumerate(x, 1):
@@ -44,7 +42,7 @@ def ewma(x, base=15, lam=0.2, L=4.0):
 
 
 def pronostico(x, ventana=10, horizonte=5):
-    """Regresion lineal sobre las ultimas `ventana` piezas -> valor esperado dentro de `horizonte` piezas."""
+    # recta con las ultimas 10 piezas, proyectada 5 piezas adelante
     x = np.asarray(x, dtype=float)
     if len(x) < ventana:
         return None
@@ -55,10 +53,8 @@ def pronostico(x, ventana=10, horizonte=5):
 
 
 def anomalias(x, k=4.5):
-    """Deteccion robusta de anomalias: z-score con mediana y MAD de todo el lote.
-    La mediana y la MAD casi no se mueven por una pieza rara, asi que la pieza rara resalta.
-    Validado con 1000 lotes simulados de 30 piezas: ~1% de lotes con falsa alarma y ~91% de deteccion
-    de una pieza a 6 sigmas. Se prefirio sobre Isolation Forest, que en la misma prueba daba mas falsas alarmas."""
+    # z robusto con mediana y MAD. Lo probamos contra Isolation Forest con 1000 lotes simulados
+    # y este dio menos falsas alarmas (~1% de los lotes)
     x = np.asarray(x, dtype=float)
     if len(x) < 10:
         return np.zeros(len(x), dtype=bool)
@@ -68,7 +64,6 @@ def anomalias(x, k=4.5):
 
 
 def alertas(x, lsl, usl, margen_frac=0.2):
-    """Resume el estado actual del proceso en una lista de (nivel, mensaje)."""
     out = []
     if len(x) == 0:
         return out
