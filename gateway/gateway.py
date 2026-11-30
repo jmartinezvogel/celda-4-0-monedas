@@ -1,20 +1,10 @@
-"""Gateway IIoT de la celda de inspeccion de monedas.
-
-Flujo de un ciclo:
-  1. URSim se conecta (cliente TCP) y manda "LISTO,<pieza>".
-  2. El gateway dispara la Cognex (Native Mode por Telnet) o espera el resultado del playback.
-  3. La Cognex manda "<diametro_mm>,<pasa>" (TCPDevice cliente) al puerto de resultados.
-  4. El gateway le pone timestamp, lo guarda en Supabase (y en un CSV de respaldo)
-     y le responde al UR "(1)" (buena) o "(0)" (mala). "(9)" = error.
-
-Solo usa la libreria estandar de Python (nada que instalar con pip).
-"""
+# Gateway de la celda: recibe el diametro de la Cognex, le contesta al robot (1 buena, 0 mala, 9 error)
+# y manda cada medicion a Supabase. Solo libreria estandar.
 import csv
 import json
 import os
 import queue
 import socket
-import sys
 import threading
 import time
 import urllib.request
@@ -30,8 +20,7 @@ def cargar_config(ruta=None):
 
 
 def lote_video(ahora=None):
-    """Nombre unico para cada corrida del video, por ejemplo video_1128_1145 (mes, dia, hora, minuto).
-    Asi repetir un take nunca mezcla piezas de dos corridas en el mismo lote."""
+    # ej. video_1128_1145, para que cada take quede en su propio lote
     ahora = ahora or datetime.now()
     return "video_" + ahora.strftime("%m%d_%H%M")
 
@@ -41,7 +30,7 @@ def log(msg):
 
 
 def parsear_resultado(linea):
-    """'28.012,1' -> (28.012, 1). Acepta coma, punto y coma o tab como separador."""
+    # "24.065,1" -> (24.065, 1)
     limpio = linea.strip().replace(";", ",").replace("\t", ",")
     partes = [p.strip() for p in limpio.split(",") if p.strip()]
     if not partes:
@@ -52,8 +41,6 @@ def parsear_resultado(linea):
 
 
 class Supabase:
-    """Inserta filas via la API REST de Supabase. Si la nube falla, guarda en CSV y reintenta despues."""
-
     def __init__(self, url, key, csv_respaldo, tabla="mediciones"):
         self.endpoint = f"{url.rstrip('/')}/rest/v1/{tabla}"
         self.key = key
@@ -66,7 +53,7 @@ class Supabase:
             data=json.dumps(filas).encode(),
             method="POST",
             headers={
-                "apikey": self.key,  # llaves sb_publishable/sb_secret van SOLO aqui, nunca en Authorization
+                "apikey": self.key,  # las llaves nuevas de Supabase no van en Authorization
                 "Content-Type": "application/json",
                 "Prefer": "return=minimal",
             },
@@ -82,7 +69,7 @@ class Supabase:
             self._post(self.pendientes)
             self.pendientes = []
             return True
-        except Exception as e:  # sin internet, llave mala, etc.
+        except Exception as e:
             log(f"AVISO nube: {e}. Quedan {len(self.pendientes)} filas pendientes (estan en el CSV).")
             return False
 
@@ -96,8 +83,7 @@ class Supabase:
 
 
 class CognexTrigger:
-    """Cliente Native Mode: login por Telnet y disparo por software."""
-
+    # solo para la camara fisica (Native Mode por telnet); el emulador no abre ese puerto
     def __init__(self, host, port, user, password, comando):
         self.host, self.port, self.user, self.password, self.comando = host, port, user, password, comando
         self.f = None
@@ -148,12 +134,11 @@ class Gateway:
             self.trigger = CognexTrigger(cfg["cognex_host"], cfg["cognex_telnet_port"],
                                          cfg["cognex_user"], cfg["cognex_password"], cfg["trigger_command"])
         self.detener = threading.Event()
-        # Con playback, la Cognex manda "INICIO" al evaluar la imagen de calibracion (primera del lote).
-        # Si esperar_marcador_inicio = true, todo lo que llegue antes de ese marcador se ignora.
+        # en playback la imagen de calibracion manda "INICIO"; antes de eso no se acepta nada
         self.esperar_marcador = bool(cfg.get("esperar_marcador_inicio", False)) and cfg["trigger_mode"] == "none"
         self.lote_abierto = not self.esperar_marcador
 
-    # ---------- lado Cognex: recibe "<diametro>,<pasa>" ----------
+    # --- Cognex ---
     def escuchar_cognex(self, srv):
         log(f"Esperando a la Cognex en el puerto {self.cfg['cognex_result_port']}")
         while not self.detener.is_set():
@@ -192,12 +177,11 @@ class Gateway:
                     if texto:
                         try:
                             d, ok = parsear_resultado(texto)
-                            # timestamp = momento en que la Cognex entrego la medicion
                             self.resultados.put((d, ok, datetime.now(timezone.utc)))
                         except ValueError as e:
                             log(f"AVISO: no entendi a la Cognex: {e}")
 
-    # ---------- lado UR: "LISTO,<pieza>" -> "(1)" / "(0)" ----------
+    # --- robot ---
     def escuchar_ur(self, srv):
         log(f"Esperando a URSim en el puerto {self.cfg['ur_port']}")
         while not self.detener.is_set():
@@ -206,8 +190,7 @@ class Gateway:
             except socket.timeout:
                 continue
             log(f"URSim conectado desde {addr[0]}")
-            # Arranca un lote nuevo: lo que la Cognex haya mandado ANTES de que el robot se conectara
-            # (por ejemplo, la ultima imagen que tenia en memoria al reconectarse) no es de este lote.
+            # lo que mando la Cognex antes de que se conectara el robot es basura de otra corrida
             viejos = self.descartar_pendientes()
             if self.esperar_marcador:
                 self.lote_abierto = False
@@ -241,9 +224,8 @@ class Gateway:
 
     def ciclo(self, pieza):
         if self.trigger:
-            # con disparo por red, cualquier resultado previo es viejo: se descarta
             self.descartar_pendientes()
-        # sin disparo (playback automatico) los resultados hacen fila en orden: pieza que llega, pieza que se procesa
+        # en playback las mediciones hacen fila y se entregan en orden
         try:
             if self.trigger:
                 self.trigger.disparar()
@@ -271,8 +253,7 @@ class Gateway:
         return pasa
 
     def abrir_puertos(self):
-        """Abre los dos puertos ANTES de arrancar los hilos: si un puerto esta ocupado
-        (por ejemplo, otro gateway sigue abierto) el error sale aqui y el gateway no arranca a medias."""
+        # si un puerto esta ocupado (otro gateway abierto) mejor fallar aqui que arrancar a medias
         puertos = []
         for clave in ("cognex_result_port", "ur_port"):
             try:
