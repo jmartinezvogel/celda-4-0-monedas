@@ -1,0 +1,4 @@
+gateway/config.json
+gateway/*.csv
+dashboard/.streamlit/secrets.toml
+__pycache__/
