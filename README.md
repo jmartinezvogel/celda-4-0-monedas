@@ -17,7 +17,7 @@ Cognex (job celda_monedas) --"diametro,1/0"--> Gateway Python (Windows) --"(1)/(
 | `gateway/` | Gateway IIoT (solo libreria estandar de Python) y configuracion de ejemplo |
 | `dashboard/` | Tablero Streamlit: historiador, cartas I-MR, Cp/Cpk/Pp/Ppk, alertas de IA (`supabase_io.py` lee la tabla en paginas de 1,000 filas) |
 | `sql/` | Tabla `mediciones` y politicas de seguridad (RLS) |
-| `ur/` | Programa del robot: `celda_monedas_nativo.urp` es el programa nativo de PolyScope (MoveJ, Set, Wait, Loop, If/Else, Popup y Assignment), `celda_monedas_nativo_arbol.txt` describe su arbol y `celda_monedas_nativo_generado.script` es el URScript que PolyScope genera al guardarlo; `celda_monedas.script` es la version original en URScript con la misma logica, de referencia |
+| `ur/` | Programa del robot: `celda_monedas_nativo.urp` (nodos nativos de PolyScope: MoveJ, Set, Wait, Loop, If/Else, Popup y Assignment) y `celda_monedas_nativo_arbol.txt`, que muestra el arbol, las variables y los waypoints en texto |
 | `cognex/` | Job de In-Sight Vision Suite `celda_monedas.jobx` (copia del job de la tarea + envio TCP al gateway) |
 | `tests/` | Pruebas automaticas (gateway y tablero) |
 
